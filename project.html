@@ -31,6 +31,7 @@ async function badgeFor(profileId) {
 async function load() {
   me = await requireAuth();
   if (!me) return;
+  await injectMessagesNav(me);
 
   const { data: p } = await sb.from("projects").select("*, profiles!projects_author_id_fkey(name,city,id)").eq("id", projectId).single();
   project = p;
@@ -85,6 +86,7 @@ async function render() {
 
   main.innerHTML = html;
 
+  // role bodies: applications (author) or apply button (non-author)
   for (const role of roles) {
     const body = document.querySelector(`[data-role="${role.id}"] .role-body`);
     if (isAuthor) {
@@ -200,6 +202,7 @@ async function loadChat() {
     <div class="msg ${m.sender_id === me.id ? "mine" : "theirs"}"><b>${escapeHtml(m.profiles.name)}:</b> ${escapeHtml(m.body)}</div>
   `).join("");
   box.scrollTop = box.scrollHeight;
+  await markChatRead(me.id, projectId);
 
   document.getElementById("btnSend").onclick = async () => {
     const input = document.getElementById("chatInput");

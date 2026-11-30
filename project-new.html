@@ -55,7 +55,7 @@
     <h3>Нужные роли</h3>
     <div id="rolesList"></div>
     <div class="row">
-      <input id="newRoleName" placeholder="Например: Фотограф" />
+      <input id="newRoleName" placeholder="Например: фотограф" />
       <input id="newRoleCount" type="number" min="1" value="1" style="max-width:100px" />
       <button id="btnAddRole" class="secondary">Добавить роль</button>
     </div>
@@ -118,7 +118,11 @@ document.getElementById("btnPublish").onclick = async () => {
   window.location.href = "project.html?id=" + project.id;
 };
 
-(async () => { await requireAuth(); })();
+(async () => {
+  const me = await requireAuth();
+  if (!me) return;
+  await injectMessagesNav(me);
+})();
 </script>
 </body>
 </html>

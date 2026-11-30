@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Collabster — сообщения</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="supabaseClient.js"></script>
+</head>
+<body>
+<header>
+  <a href="feed.html">COLLABSTER</a>
+  <nav><a href="feed.html">К ленте</a></nav>
+</header>
+<main>
+  <span class="kicker">Collabster / Сообщения</span>
+  <h1>Все чаты</h1>
+  <div id="chatList" class="muted">Загрузка…</div>
+</main>
+
+<script>
+async function render() {
+  const me = await requireAuth();
+  if (!me) return;
+  await injectMessagesNav(me);
+
+  const list = await getChatList(me.id);
+  const box = document.getElementById("chatList");
+
+  if (list.length === 0) {
+    box.innerHTML = '<p class="muted">Пока нет ни одного чата — он появится, как только тебя примут в проект или ты примешь кого-то к себе.</p>';
+    return;
+  }
+
+  box.innerHTML = list.map((c) => `
+    <a href="project.html?id=${c.project.id}" class="card" style="display:block;text-decoration:none;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <b>${escapeHtml(c.project.title)}</b>
+        ${c.unread ? '<span class="badge badge-open">новое</span>' : ""}
+      </div>
+      <p class="muted" style="margin:6px 0 0;">${escapeHtml(c.last.profiles ? c.last.profiles.name : "")}: ${escapeHtml(c.last.body)}</p>
+      <p class="muted" style="margin:4px 0 0;font-size:12px;">${new Date(c.last.created_at).toLocaleString("ru-RU")}</p>
+    </a>
+  `).join("");
+}
+
+render();
+</script>
+</body>
+</html>

@@ -54,6 +54,7 @@ async function loadCoworkers(id) {
 async function load() {
   me = await requireAuth();
   if (!me) return;
+  await injectMessagesNav(me);
   targetId = viewedId || me.id;
   isOwn = targetId === me.id;
 

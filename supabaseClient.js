@@ -1,3 +1,5 @@
+// Публичные ключи Supabase — безопасно хранить в клиентском коде,
+// доступ к данным ограничивается правилами RLS на сервере, а не секретностью ключа.
 const SUPABASE_URL = "https://emhzokxaxppsojbfwykq.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_KMpHfjv6ypeThMzzXe0Jng_sZ2mUpOM";
 
@@ -107,6 +109,59 @@ async function grantInvitesIfFirstTime(profileId) {
 
 function isVideoUrl(url) {
   return /\.(mp4|webm|mov|m4v)$/i.test(url || "");
+}
+
+async function myChatProjectIds(profileId) {
+  const { data: asAuthor } = await sb.from("projects").select("id").eq("author_id", profileId);
+  const { data: asMember } = await sb.from("project_members").select("project_id").eq("profile_id", profileId);
+  const ids = new Set((asAuthor || []).map((p) => p.id));
+  (asMember || []).forEach((m) => ids.add(m.project_id));
+  return [...ids];
+}
+
+async function getChatList(profileId) {
+  const ids = await myChatProjectIds(profileId);
+  if (ids.length === 0) return [];
+
+  const { data: projects } = await sb.from("projects").select("id, title").in("id", ids);
+  const { data: msgs } = await sb.from("messages").select("project_id, body, sender_id, created_at, profiles(name)").in("project_id", ids).order("created_at", { ascending: false });
+  const { data: reads } = await sb.from("chat_reads").select("project_id, last_read_at").eq("profile_id", profileId);
+
+  const readMap = {};
+  (reads || []).forEach((r) => { readMap[r.project_id] = r.last_read_at; });
+
+  const lastByProject = {};
+  (msgs || []).forEach((m) => { if (!lastByProject[m.project_id]) lastByProject[m.project_id] = m; });
+
+  const list = (projects || [])
+    .map((p) => {
+      const last = lastByProject[p.id];
+      if (!last) return null;
+      const lastReadAt = readMap[p.id];
+      const unread = last.sender_id !== profileId && (!lastReadAt || new Date(last.created_at) > new Date(lastReadAt));
+      return { project: p, last, unread };
+    })
+    .filter(Boolean);
+
+  list.sort((a, b) => new Date(b.last.created_at) - new Date(a.last.created_at));
+  return list;
+}
+
+async function unreadChatsCount(profileId) {
+  const list = await getChatList(profileId);
+  return list.filter((c) => c.unread).length;
+}
+
+async function markChatRead(profileId, projectId) {
+  await sb.from("chat_reads").upsert({ profile_id: profileId, project_id: projectId, last_read_at: new Date().toISOString() });
+}
+
+async function injectMessagesNav(me) {
+  const nav = document.querySelector("header nav");
+  if (!nav) return;
+  const count = await unreadChatsCount(me.id);
+  const link = el("a", { href: "messages.html" }, [count > 0 ? `Сообщения (${count})` : "Сообщения"]);
+  nav.insertBefore(link, nav.firstChild);
 }
 
 function customAlert(message) {

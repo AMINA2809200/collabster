@@ -107,6 +107,7 @@ document.getElementById("logoutLink").onclick = (e) => { e.preventDefault(); log
 (async () => {
   me = await requireAuth();
   if (!me) return;
+  await injectMessagesNav(me);
   const { data: blocks } = await sb.from("blocks").select("blocked_id").eq("blocker_id", me.id);
   blockedIds = (blocks || []).map((b) => b.blocked_id);
   loadFeed();
